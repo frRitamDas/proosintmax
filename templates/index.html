@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>User Scanner — Web</title>
+<meta name="description" content="Email &amp; username OSINT scans across 2700+ platforms.">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #12121a;
+    --panel-2: #181822;
+    --border: #26263a;
+    --text: #e8e8f2;
+    --muted: #8b8ba3;
+    --accent: #7c5cff;
+    --accent-2: #00d4aa;
+    --danger: #ff5c7a;
+    --warn: #ffb84d;
+    --ok: #2ee6a8;
+    --radius: 14px;
+    font-size: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 70% -10%, #1a1033 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.1rem 1.5rem; border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px); position: sticky; top: 0;
+    background: rgba(10,10,15,.8); z-index: 10;
+  }
+  .logo { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.05rem; letter-spacing: .02em; }
+  .logo .dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 0 12px var(--accent); }
+  .badge {
+    font-size: .72rem; font-weight: 600; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 999px; padding: .18rem .6rem;
+    background: var(--panel);
+  }
+  header .links { display: flex; gap: 1rem; align-items: center; font-size: .85rem; }
+
+  main { flex: 1; width: min(1080px, 100% - 2rem); margin: 0 auto; padding: 2.5rem 0 3rem; }
+
+  .hero { text-align: center; margin-bottom: 2rem; }
+  .hero h1 {
+    font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 800; line-height: 1.15;
+    background: linear-gradient(90deg, #fff 10%, #b9a8ff 55%, var(--accent-2) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p { color: var(--muted); margin-top: .7rem; font-size: .98rem; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1.4rem;
+    box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  }
+
+  .controls { display: flex; flex-direction: column; gap: 1rem; }
+  .row { display: flex; gap: .75rem; flex-wrap: wrap; }
+  .grow { flex: 1 1 320px; }
+
+  input[type="text"], select {
+    width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: .8rem .95rem; font-size: 1rem; outline: none; transition: border-color .15s;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--accent); }
+  input::placeholder { color: #5b5b73; }
+
+  .seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .seg button {
+    background: transparent; color: var(--muted); border: 0; cursor: pointer;
+    padding: .8rem 1rem; font-size: .9rem; font-weight: 600; transition: all .15s;
+  }
+  .seg button.active { background: var(--accent); color: #fff; }
+
+  .scan-btn {
+    background: linear-gradient(135deg, var(--accent), #5b3df0);
+    color: #fff; border: 0; border-radius: 10px; cursor: pointer;
+    padding: .85rem 1.6rem; font-size: 1rem; font-weight: 700;
+    display: inline-flex; align-items: center; gap: .55rem;
+    transition: transform .1s, filter .15s; white-space: nowrap;
+  }
+  .scan-btn:hover { filter: brightness(1.12); }
+  .scan-btn:active { transform: scale(.98); }
+  .scan-btn:disabled { opacity: .55; cursor: not-allowed; }
+  .spin {
+    width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.35);
+    border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .toggles { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: .85rem; color: var(--muted); }
+  .toggles label { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; user-select: none; }
+  .toggles input { accent-color: var(--accent); width: 15px; height: 15px; }
+
+  .hint { font-size: .78rem; color: #5b5b73; margin-top: .1rem; }
+
+  .error-box {
+    display: none; margin-top: 1rem; padding: .8rem 1rem; border-radius: 10px;
+    background: rgba(255,92,122,.08); border: 1px solid rgba(255,92,122,.4);
+    color: var(--danger); font-size: .9rem;
+  }
+
+  /* summary chips */
+  .summary { display: none; gap: .6rem; flex-wrap: wrap; margin-top: 1.4rem; }
+  .chip {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px;
+    padding: .4rem .85rem; font-size: .82rem; font-weight: 600;
+    display: inline-flex; align-items: center; gap: .4rem;
+  }
+  .chip b { font-size: .95rem; }
+  .chip.hits { border-color: rgba(46,230,168,.45); color: var(--ok); }
+  .chip.misses { color: var(--muted); }
+  .chip.errors { border-color: rgba(255,92,122,.4); color: var(--danger); }
+  .chip.skipped { border-color: rgba(255,184,77,.4); color: var(--warn); }
+  .chip.time { color: var(--accent-2); }
+  .chip.partial { border-color: rgba(255,184,77,.5); color: var(--warn); background: rgba(255,184,77,.06); }
+
+  /* results */
+  .results { display: none; margin-top: 1.4rem; flex-direction: column; gap: .6rem; }
+  .result {
+    display: grid; grid-template-columns: 190px 110px 1fr auto; gap: .8rem;
+    align-items: center; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: .75rem .95rem; transition: border-color .15s;
+  }
+  .result:hover { border-color: #34344e; }
+  .site { font-weight: 650; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat { font-size: .72rem; color: var(--muted); text-transform: capitalize; }
+  .status {
+    justify-self: start; font-size: .74rem; font-weight: 700; letter-spacing: .03em;
+    padding: .28rem .6rem; border-radius: 999px; text-transform: uppercase;
+  }
+  .status.found { background: rgba(46,230,168,.12); color: var(--ok); border: 1px solid rgba(46,230,168,.4); }
+  .status.missing { background: rgba(139,139,163,.1); color: var(--muted); border: 1px solid var(--border); }
+  .status.error { background: rgba(255,92,122,.1); color: var(--danger); border: 1px solid rgba(255,92,122,.35); }
+  .detail { font-size: .8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .detail a { font-size: .8rem; }
+  .found .site { color: var(--ok); }
+
+  details.meta { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); }
+  details.meta summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  details.meta pre {
+    margin-top: .5rem; background: #0d0d14; border: 1px solid var(--border);
+    border-radius: 8px; padding: .7rem; overflow-x: auto; white-space: pre-wrap;
+    word-break: break-word; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .75rem;
+  }
+
+  .empty { text-align: center; color: var(--muted); padding: 2rem 0; font-size: .92rem; display: none; }
+
+  footer {
+    border-top: 1px solid var(--border); padding: 1.2rem 1.5rem;
+    text-align: center; color: #55556b; font-size: .78rem; line-height: 1.6;
+  }
+
+  @media (max-width: 720px) {
+    .result { grid-template-columns: 1fr auto; }
+    .cat, .detail { display: none; }
+    main { padding-top: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="dot"></span> user-scanner <span class="badge">v{{ version }}</span></div>
+  <div class="links">
+    <a href="https://github.com/frRitamDas/proosintmax" target="_blank" rel="noopener">GitHub</a>
+    <span class="badge">2700+ vectors</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Email &amp; Username OSINT</h1>
+    <p>Scan a handle or address across 2700+ platforms — registrations, metadata, and profile footprints in seconds.</p>
+  </section>
+
+  <section class="card">
+    <div class="controls">
+      <div class="row">
+        <div class="grow">
+          <input type="text" id="target" placeholder="username  ·  or  name@example.com"
+                 autocomplete="off" spellcheck="false" maxlength="254">
+        </div>
+        <div class="seg" id="typeSeg" title="Target type">
+          <button data-type="auto" class="active">Auto</button>
+          <button data-type="username">User</button>
+          <button data-type="email">Email</button>
+        </div>
+        <button class="scan-btn" id="scanBtn"><span id="btnIcon">⌖</span><span id="btnText">Scan</span></button>
+      </div>
+
+      <div class="row">
+        <div style="flex: 1 1 200px;">
+          <select id="scope" title="Scan scope">
+            <option value="quick" selected>Quick scan — popular platforms</option>
+            <option value="category">Category — all sites in a category</option>
+            <option value="modules">Custom modules — comma-separated</option>
+            <option value="full">Full sweep — everything (slow)</option>
+          </select>
+        </div>
+        <div style="flex: 1 1 200px; display:none;" id="categoryWrap">
+          <select id="category" title="Category"><option value="">Loading categories…</option></select>
+        </div>
+        <div style="flex: 1 1 260px; display:none;" id="modulesWrap">
+          <input type="text" id="modules" placeholder="github, reddit, instagram…" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="toggles">
+        <label><input type="checkbox" id="nsfw"> Include adult sites</label>
+        <label><input type="checkbox" id="showAll"> Show not-found results</label>
+        <span class="hint" id="scopeHint">Quick scan checks ~30 popular platforms and finishes in a few seconds.</span>
+      </div>
+    </div>
+
+    <div class="error-box" id="errorBox"></div>
+  </section>
+
+  <section class="summary" id="summary"></section>
+  <section class="results" id="results"></section>
+  <div class="empty" id="empty">No matching results — try enabling “Show not-found results”.</div>
+</main>
+
+<footer>
+  For educational purposes, authorized security research, and defensive OSINT only.<br>
+  Built on <a href="https://github.com/frRitamDas/proosintmax">user-scanner</a> · engine v{{ version }}
+</footer>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let targetType = "auto";
+  let lastController = null;
+
+  // ---- segmented control ----
+  $("typeSeg").addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    targetType = btn.dataset.type;
+    document.querySelectorAll("#typeSeg button").forEach((b) =>
+      b.classList.toggle("active", b === btn)
+    );
+  });
+
+  // ---- scope visibility ----
+  const HINTS = {
+    quick: "Quick scan checks ~30 popular platforms and finishes in a few seconds.",
+    category: "Scans every platform in the selected category.",
+    modules: "Scans only the modules you name (max 60).",
+    full: "Sweeps the entire module catalog — may return partial results within the time budget.",
+  };
+  $("scope").addEventListener("change", () => {
+    const s = $("scope").value;
+    $("categoryWrap").style.display = s === "category" ? "" : "none";
+    $("modulesWrap").style.display = s === "modules" ? "" : "none";
+    $("scopeHint").textContent = HINTS[s] || "";
+  });
+
+  // ---- load categories ----
+  fetch("/api/categories")
+    .then((r) => r.json())
+    .then((data) => {
+      const sel = $("category");
+      sel.innerHTML = "";
+      const groups = { username: "Username", email: "Email" };
+      let any = false;
+      for (const [key, label] of Object.entries(groups)) {
+        const entries = Object.entries(data[key] || {});
+        if (!entries.length) continue;
+        const og = document.createElement("optgroup");
+        og.label = label + " categories";
+        for (const [name, count] of entries) {
+          const o = document.createElement("option");
+          o.value = key + ":" + name;
+          o.textContent = name.replace(/_/g, " ") + "  (" + count + ")";
+          og.appendChild(o);
+          any = true;
+        }
+        sel.appendChild(og);
+      }
+      if (!any) sel.innerHTML = '<option value="">Unavailable</option>';
+    })
+    .catch(() => { $("category").innerHTML = '<option value="">Failed to load</option>'; });
+
+  function escapeHtml(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+    );
+  }
+
+  function showError(msg) {
+    const box = $("errorBox");
+    if (!msg) { box.style.display = "none"; return; }
+    box.textContent = msg;
+    box.style.display = "block";
+  }
+
+  function statusClass(label) {
+    if (label === "Found" || label === "Registered") return "found";
+    if (label === "Error") return "error";
+    return "missing";
+  }
+
+  function render(data) {
+    const summary = $("summary");
+    const results = $("results");
+    const empty = $("empty");
+
+    const chips = [
+      ["hits", "Found", data.hits],
+      ["misses", "Not found", data.misses],
+      ["errors", "Errors", data.errors],
+      ["skipped", "Skipped", data.skipped],
+      ["time", "Time", (data.elapsed_ms / 1000).toFixed(1) + "s"],
+    ];
+    if (data.partial) chips.push(["partial", "Note", "time budget reached — partial results"]);
+    if (data.truncated) chips.push(["partial", "Note", "output truncated to " + 400 + " rows"]);
+
+    summary.innerHTML = chips
+      .map(([cls, label, val]) =>
+        '<span class="chip ' + cls + '">' + escapeHtml(label) + " <b>" + escapeHtml(val) + "</b></span>"
+      )
+      .join("");
+    summary.style.display = "flex";
+
+    const rows = data.results || [];
+    results.innerHTML = rows
+      .map((r) => {
+        const cls = statusClass(r.status);
+        const site = escapeHtml(r.site_name || "?");
+        const cat = escapeHtml(r.category || "");
+        const status = escapeHtml(r.status || "");
+        let detail = "";
+        if (r.url) {
+          detail = '<a href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener noreferrer">open ↗</a>';
+          if (r.reason) detail += " · " + escapeHtml(r.reason);
+        } else if (r.reason) {
+          detail = escapeHtml(r.reason);
+        }
+        let meta = "";
+        const extra = r.extra && Object.keys(r.extra).length ? r.extra : null;
+        const media = r.media && Object.keys(r.media).length ? r.media : null;
+        if (extra || media) {
+          meta =
+            '<details class="meta"><summary>metadata</summary><pre>' +
+            escapeHtml(JSON.stringify({ ...(extra || {}), ...(media || {}) }, null, 2)) +
+            "</pre></details>";
+        }
+        return (
+          '<div class="result ' + cls + '">' +
+          '<div class="site" title="' + site + '">' + site + "</div>" +
+          '<div class="cat">' + cat + "</div>" +
+          '<div class="detail">' + detail + "</div>" +
+          '<span class="status ' + cls + '">' + status + "</span>" +
+          meta +
+          "</div>"
+        );
+      })
+      .join("");
+
+    results.style.display = rows.length ? "flex" : "none";
+    empty.style.display = rows.length ? "none" : "block";
+  }
+
+  async function scan() {
+    showError("");
+    const target = $("target").value.trim();
+    if (!target) { showError("Enter a username or email to scan."); $("target").focus(); return; }
+
+    const params = new URLSearchParams();
+    params.set("target", target);
+    params.set("type", targetType);
+    params.set("scope", $("scope").value);
+    if ($("scope").value === "category") {
+      const v = $("category").value;
+      if (!v) { showError("Pick a category first."); return; }
+      const idx = v.indexOf(":");
+      params.set("type", targetType === "auto" ? v.slice(0, idx) : targetType);
+      params.set("category", v.slice(idx + 1));
+    }
+    if ($("scope").value === "modules") {
+      const mods = $("modules").value.trim();
+      if (!mods) { showError("List at least one module (e.g. github, reddit)."); return; }
+      params.set("modules", mods);
+    }
+    if ($("nsfw").checked) params.set("nsfw", "1");
+    if ($("showAll").checked) params.set("all", "1");
+
+    if (lastController) lastController.abort();
+    lastController = new AbortController();
+
+    const btn = $("scanBtn");
+    btn.disabled = true;
+    $("btnIcon").innerHTML = '<span class="spin"></span>';
+    $("btnText").textContent = "Scanning…";
+    $("results").style.display = "none";
+    $("summary").style.display = "none";
+    $("empty").style.display = "none";
+
+    try {
+      const resp = await fetch("/api/scan?" + params.toString(), {
+        signal: lastController.signal,
+        headers: { Accept: "application/json" },
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showError(data.error || ("Scan failed (HTTP " + resp.status + ")."));
+        return;
+      }
+      if (data.unknown_modules && data.unknown_modules.length) {
+        showError("Ignored unknown modules: " + data.unknown_modules.join(", "));
+      }
+      render(data);
+    } catch (err) {
+      if (err.name !== "AbortError") showError("Network error — please try again.");
+    } finally {
+      btn.disabled = false;
+      $("btnIcon").textContent = "⌖";
+      $("btnText").textContent = "Scan";
+    }
+  }
+
+  $("scanBtn").addEventListener("click", scan);
+  $("target").addEventListener("keydown", (e) => { if (e.key === "Enter") scan(); });
+})();
+</script>
+</body>
+</html>
